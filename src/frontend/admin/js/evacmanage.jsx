@@ -1,7 +1,7 @@
 import React from 'react'
 import { Html5Qrcode } from 'html5-qrcode'
 import '../css/evacmanage.css'
-import { activateResidentAtCenter, getUserProfile, subscribeToActiveEvacuees, subscribeToEvacuationCenters } from '../../../services/firebase.js'
+import { activateResidentAtCenter, deactivateResidentFromCenter, getUserProfile, subscribeToActiveEvacuees, subscribeToEvacuationCenters } from '../../../services/firebase.js'
 import { BARANGAYS } from '../../data/barangays.js'
 
 function formatCheckInDate(timestamp) {
@@ -34,7 +34,7 @@ function EvacManagePage({ barangay = '' }) {
   const [selectedCenterId, setSelectedCenterId] = React.useState('')
   const [manualCode, setManualCode] = React.useState('')
   const [scannerError, setScannerError] = React.useState('')
-  const [isCheckingIn, setIsCheckingIn] = React.useState(false)
+  const [isProcessingScan, setIsProcessingScan] = React.useState(false)
 
   React.useEffect(() => subscribeToActiveEvacuees({ barangay }, setEvacuees), [barangay])
   React.useEffect(() => subscribeToEvacuationCenters(setCenters), [])
@@ -55,27 +55,35 @@ function EvacManagePage({ barangay = '' }) {
 
   const handleScannedResident = async (value) => {
     const residentUid = value.trim()
-    if (!residentUid || !selectedCenterId || isCheckingIn) return
+    if (!residentUid || isProcessingScan) return
 
-    setIsCheckingIn(true)
+    setIsProcessingScan(true)
     try {
       const resident = await getUserProfile(residentUid)
       const sameBarangay = resident?.barangay?.trim().toLowerCase() === barangay.trim().toLowerCase()
       if (!resident || resident.role !== 'user' || !sameBarangay) {
         throw new Error('This QR code does not belong to a resident in your designated barangay.')
       }
-      await activateResidentAtCenter(selectedCenterId, residentUid)
+      const isCheckedIn = resident.status === 'Active'
+      if (isCheckedIn) {
+        await deactivateResidentFromCenter(residentUid)
+      } else {
+        if (!selectedCenterId) {
+          throw new Error('No evacuation center has available slots for check-in.')
+        }
+        await activateResidentAtCenter(selectedCenterId, residentUid)
+      }
       closeScanner()
-      alert(`${resident.name || 'Resident'} has been checked in successfully.`)
+      alert(`${resident.name || 'Resident'} has been checked ${isCheckedIn ? 'out' : 'in'} successfully.`)
     } catch (error) {
       setScannerError(error.message)
     } finally {
-      setIsCheckingIn(false)
+      setIsProcessingScan(false)
     }
   }
 
   React.useEffect(() => {
-    if (!isScannerOpen || !selectedCenterId) return undefined
+    if (!isScannerOpen) return undefined
     const scanner = new Html5Qrcode('staff-qr-reader')
     let isActive = true
 
@@ -120,7 +128,7 @@ function EvacManagePage({ barangay = '' }) {
           <h2>{heading}</h2>
           <p>Resident check-in and check-out records for evacuation centers.</p>
         </div>
-        {barangay && <button className="scan-qr-btn" type="button" disabled={!availableCenters.length} onClick={() => setIsScannerOpen(true)}>Scan Resident QR</button>}
+        {barangay && <button className="scan-qr-btn" type="button" onClick={() => setIsScannerOpen(true)}>Scan Resident QR</button>}
         <div className="evacmanage-search">
           <input type="search" placeholder="Search evacuees..." value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
@@ -156,16 +164,17 @@ function EvacManagePage({ barangay = '' }) {
         <section className="qr-scanner-modal" onClick={(event) => event.stopPropagation()}>
           <div className="qr-scanner-header"><h3>Scan Resident QR</h3><button type="button" onClick={closeScanner} aria-label="Close QR scanner">x</button></div>
           <label className="qr-scanner-label">Evacuation center
-            <select value={selectedCenterId} onChange={(event) => setSelectedCenterId(event.target.value)} disabled={isCheckingIn}>
+            <select value={selectedCenterId} onChange={(event) => setSelectedCenterId(event.target.value)} disabled={isProcessingScan}>
+              {!availableCenters.length && <option value="">No centers with available slots</option>}
               {availableCenters.map((center) => <option key={center.id} value={center.id}>{center.name} ({center.availableSlots} slots)</option>)}
             </select>
           </label>
           <div id="staff-qr-reader" className="qr-reader" />
           <label className="qr-scanner-label">Manual QR code
-            <input value={manualCode} onChange={(event) => setManualCode(event.target.value)} placeholder="Paste the resident QR value" disabled={isCheckingIn} />
+            <input value={manualCode} onChange={(event) => setManualCode(event.target.value)} placeholder="Paste the resident QR value" disabled={isProcessingScan} />
           </label>
           {scannerError && <p className="qr-scanner-error">{scannerError}</p>}
-          <div className="qr-scanner-actions"><button type="button" onClick={closeScanner} disabled={isCheckingIn}>Cancel</button><button type="button" onClick={() => handleScannedResident(manualCode)} disabled={!manualCode.trim() || isCheckingIn}>{isCheckingIn ? 'Checking in...' : 'Check in'}</button></div>
+          <div className="qr-scanner-actions"><button type="button" onClick={closeScanner} disabled={isProcessingScan}>Cancel</button><button type="button" onClick={() => handleScannedResident(manualCode)} disabled={!manualCode.trim() || isProcessingScan}>{isProcessingScan ? 'Processing...' : 'Check in / out'}</button></div>
         </section>
       </div>}
     </div>

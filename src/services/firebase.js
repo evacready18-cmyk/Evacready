@@ -17,6 +17,7 @@ import {
   addDoc,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -74,10 +75,27 @@ export async function syncUserProfile(user, extraData = {}, firestoreInstance = 
 }
 
 export async function registerWithEmailPassword({ email, password, name, role = "user", address = "", barangay = "", phone = "", idType = "", idNumber = "", idPhotoUrl = "" }) {
-  const credential = await createUserWithEmailAndPassword(auth, email, password)
-  await updateProfile(credential.user, { displayName: name })
-  await syncUserProfile(credential.user, { name, role, address, barangay, phone, idType, idNumber, idPhotoUrl, provider: "email" })
-  return credential.user
+  let credential
+  try {
+    credential = await createUserWithEmailAndPassword(auth, email, password)
+  } catch (error) {
+    if (error.code !== "auth/email-already-in-use") throw error
+    credential = await signInWithEmailAndPassword(auth, email, password)
+    const existingProfile = await getDoc(doc(db, "users", credential.user.uid))
+    if (existingProfile.exists()) {
+      await signOut(auth)
+      throw error
+    }
+  }
+
+  try {
+    await updateProfile(credential.user, { displayName: name })
+    await syncUserProfile(credential.user, { name, role, address, barangay, phone, idType, idNumber, idPhotoUrl, provider: "email" })
+    return credential.user
+  } catch (error) {
+    await signOut(auth)
+    throw new Error(`Your sign-in account exists, but its profile could not be saved: ${error.message}. Submit the form again with the same email and password to finish creating the profile.`, { cause: error })
+  }
 }
 
 // Creates a Firebase Auth account for a staff member using a temporary secondary
@@ -424,7 +442,7 @@ export function subscribeToResidentEvacueeHistory(residentUid, callback) {
 
 // Normalizes barangay names so common abbreviations (e.g. "Brgy 5") match their
 // full form (e.g. "Barangay 5").
-function normalizeBarangay(value) {
+export function normalizeBarangay(value) {
   return (value || "")
     .trim()
     .toLowerCase()
@@ -546,7 +564,7 @@ export function subscribeToUserProfile(uid, callback) {
   })
 }
 
-export async function createAnnouncement({ channel = "web", type, audience, priority, title, message, barangay }) {
+export async function createAnnouncement({ channel = "web", type, audience, priority, title, message, barangay, recipientUids = [] }) {
   const user = auth.currentUser
   if (!user) throw new Error("You must be signed in to send an announcement.")
 
@@ -556,8 +574,22 @@ export async function createAnnouncement({ channel = "web", type, audience, prio
   }
 
   if (senderProfile.role === "staff" &&
-    (audience !== "barangay" || normalizeBarangay(barangay) !== normalizeBarangay(senderProfile.barangay))) {
+    (!["barangay", "selected"].includes(audience) ||
+      (audience === "barangay" && normalizeBarangay(barangay) !== normalizeBarangay(senderProfile.barangay)))) {
     throw new Error("Staff can only send alerts to their assigned barangay.")
+  }
+
+  if (audience === "selected") {
+    const uniqueRecipientUids = [...new Set(recipientUids)]
+    if (!uniqueRecipientUids.length || uniqueRecipientUids.length > 1000) {
+      throw new Error("Select between 1 and 1,000 SMS recipients.")
+    }
+    if (uniqueRecipientUids.some((uid) => typeof uid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(uid))) {
+      throw new Error("Selected recipients are invalid.")
+    }
+    recipientUids = uniqueRecipientUids
+  } else if (recipientUids.length) {
+    throw new Error("Recipient IDs are only valid for a selected-recipient alert.")
   }
 
   const announcement = {
@@ -575,8 +607,106 @@ export async function createAnnouncement({ channel = "web", type, audience, prio
     if (!barangay || !barangay.trim()) throw new Error("A barangay is required for barangay-specific alerts.")
     announcement.barangay = barangay.trim()
   }
+  if (audience === "selected") {
+    announcement.recipientUids = recipientUids
+    if (senderProfile.role === "staff") announcement.barangay = senderProfile.barangay
+  }
 
   return addDoc(collection(db, "announcements"), announcement)
+}
+
+export function isSmsApiConfigured() {
+  return Boolean(import.meta.env.VITE_SMS_API_URL?.trim())
+}
+
+export async function sendSmsAnnouncement(announcementId, audience, barangay = "", selectedRecipientUids = []) {
+  const endpoint = import.meta.env.VITE_SMS_API_URL?.trim()
+  const user = auth.currentUser
+  if (!endpoint) throw new Error("The SMS API URL is not configured.")
+  if (!user) throw new Error("You must be signed in to send an SMS alert.")
+
+  let recipientUids
+  const seenPhones = new Set()
+  let duplicatePhoneCount = 0
+  if (audience === "selected") {
+    recipientUids = [...new Set(selectedRecipientUids)]
+  } else {
+    const role = audience === "staff" ? "staff" : "user"
+    const profileSnapshot = await getDocs(query(collection(db, "users"), where("role", "==", role)))
+    const targetBarangay = normalizeBarangay(barangay)
+    recipientUids = []
+    for (const profileDoc of profileSnapshot.docs) {
+      const profile = profileDoc.data()
+      if (audience === "evacuees" && profile.status !== "Active") continue
+      if (audience === "barangay" && normalizeBarangay(profile.barangay) !== targetBarangay) continue
+      const phone = normalizeSmsPhone(profile.phone)
+      if (phone && seenPhones.has(phone)) {
+        duplicatePhoneCount += 1
+        continue
+      }
+      if (phone) seenPhones.add(phone)
+      recipientUids.push(profileDoc.id)
+    }
+  }
+
+  if (!recipientUids.length) {
+    await updateDoc(doc(db, "announcements", announcementId), {
+      smsDelivery: {
+        status: "no_recipients",
+        provider: "iprogsms",
+        recipientCount: 0,
+        acceptedCount: 0,
+        queuedCount: 0,
+        failedCount: 0,
+        missingPhoneCount: 0,
+        duplicatePhoneCount,
+        nextBatchIndex: 0,
+        totalBatches: 1,
+        currentBatchIndex: 0,
+      },
+      smsDeliveryUpdatedAt: serverTimestamp(),
+    })
+    return {
+      status: "no_recipients",
+      recipientCount: 0,
+      acceptedCount: 0,
+      failedCount: 0,
+      missingPhoneCount: 0,
+      duplicatePhoneCount,
+    }
+  }
+
+  const token = await user.getIdToken()
+  const totalBatches = Math.ceil(recipientUids.length / 10)
+  let delivery
+  for (let batchIndex = 0; batchIndex < totalBatches; batchIndex += 1) {
+    const batch = recipientUids.slice(batchIndex * 10, (batchIndex + 1) * 10)
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ announcementId, recipientUids: batch, batchIndex, totalBatches }),
+    })
+    const result = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      throw new Error(result.error || `The SMS API returned HTTP ${response.status}.`)
+    }
+    delivery = result.delivery
+  }
+
+  return {
+    ...delivery,
+    duplicatePhoneCount: (delivery?.duplicatePhoneCount || 0) + duplicatePhoneCount,
+  }
+}
+
+export function normalizeSmsPhone(value) {
+  let phone = String(value || "").replace(/[\s()-]/g, "")
+  if (/^09\d{9}$/.test(phone)) phone = `+63${phone.slice(1)}`
+  else if (/^639\d{9}$/.test(phone)) phone = `+${phone}`
+  return /^\+639\d{9}$/.test(phone) ? phone : ""
 }
 
 export function subscribeToTeamChat(callback, onError) {
@@ -622,15 +752,18 @@ export async function deleteTeamChatMessage(messageId) {
 
 // Merges the general audience query with a barangay-scoped query so residents/staff
 // only ever request documents their security rules allow (no partial-access list queries).
-export function subscribeToAnnouncements(callback, audiences = null, barangayScope = null) {
-  const generalAudiences = audiences ? audiences.filter((audience) => audience !== "barangay") : null
+export function subscribeToAnnouncements(callback, audiences = null, barangayScope = null, onError = null) {
+  const generalAudiences = audiences ? audiences.filter((audience) => !["barangay", "selected"].includes(audience)) : null
   const includeBarangay = Boolean(audiences && audiences.includes("barangay") && barangayScope)
+  const includeSelected = Boolean(audiences && audiences.includes("selected") && auth.currentUser)
 
   let generalResults = []
   let barangayResults = []
+  let selectedResults = []
 
   const emit = () => {
-    const merged = [...generalResults, ...barangayResults]
+    const merged = [...new Map([...generalResults, ...barangayResults, ...selectedResults]
+      .map((announcement) => [announcement.id, announcement])).values()]
       .sort((first, second) => (second.createdAt?.toMillis?.() || 0) - (first.createdAt?.toMillis?.() || 0))
     callback(merged)
   }
@@ -651,6 +784,7 @@ export function subscribeToAnnouncements(callback, audiences = null, barangaySco
       console.error("Error subscribing to announcements:", error)
       generalResults = []
       emit()
+      onError?.(error)
     }))
   }
 
@@ -667,7 +801,33 @@ export function subscribeToAnnouncements(callback, audiences = null, barangaySco
       console.error("Error subscribing to barangay announcements:", error)
       barangayResults = []
       emit()
+      onError?.(error)
     }))
+  }
+
+  if (includeSelected) {
+    const uid = auth.currentUser.uid
+    const updateSelectedResults = (index, snapshot) => {
+      const results = snapshot.docs.map((announcementDoc) => ({ id: announcementDoc.id, ...announcementDoc.data() }))
+      selectedResults[index] = results
+      emit()
+    }
+    const selectedQueries = [
+      query(collection(db, "announcements"), where("authorUid", "==", uid)),
+      query(
+        collection(db, "announcements"),
+        where("audience", "==", "selected"),
+        where("recipientUids", "array-contains", uid),
+      ),
+    ]
+    selectedQueries.forEach((selectedQuery, index) => {
+      unsubscribers.push(onSnapshot(selectedQuery, (snapshot) => updateSelectedResults(index, snapshot), (error) => {
+        console.error("Error subscribing to selected-recipient announcements:", error)
+        selectedResults[index] = []
+        emit()
+        onError?.(error)
+      }))
+    })
   }
 
   return () => unsubscribers.forEach((unsubscribe) => unsubscribe())

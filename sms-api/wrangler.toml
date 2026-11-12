@@ -1,0 +1,7 @@
+name = "evacready-sms-api"
+main = "src/index.js"
+compatibility_date = "2026-11-12"
+
+[vars]
+FIREBASE_PROJECT_ID = "evacready"
+ALLOWED_ORIGINS = "https://evacready.web.app,https://evacready.firebaseapp.com,http://localhost:5173"

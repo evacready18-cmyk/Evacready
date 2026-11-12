@@ -268,6 +268,15 @@
   resize: vertical;
 }
 
+#sms-recipients {
+  min-height: 180px;
+}
+
+.form-group small {
+  color: #64748b;
+  line-height: 1.5;
+}
+
 .alert-form-actions {
   display: flex;
   justify-content: flex-end;
@@ -316,6 +325,11 @@
 .alert-status--error {
   background: #fee2e2;
   color: #991b1b;
+}
+
+.alert-status--warning {
+  background: #fef3c7;
+  color: #92400e;
 }
 
 
@@ -413,26 +427,31 @@
 
 .notification-table th:nth-child(1),
 .notification-table td:nth-child(1) {
-  width: 24%;
+  width: 18%;
 }
 
 .notification-table th:nth-child(2),
 .notification-table td:nth-child(2) {
-  width: 19%;
+  width: 12%;
 }
 
 .notification-table th:nth-child(3),
 .notification-table td:nth-child(3) {
-  width: 18%;
+  width: 14%;
 }
 
 .notification-table th:nth-child(4),
 .notification-table td:nth-child(4) {
-  width: 24%;
+  width: 25%;
 }
 
 .notification-table th:nth-child(5),
 .notification-table td:nth-child(5) {
+  width: 16%;
+}
+
+.notification-table th:nth-child(6),
+.notification-table td:nth-child(6) {
   width: 15%;
 }
 
@@ -461,6 +480,13 @@
   line-height: 1.5;
   overflow-wrap: normal;
   word-break: normal;
+}
+
+.notification-table__sms-status {
+  color: #475569 !important;
+  font-size: 12px !important;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .notification-table__action-heading,

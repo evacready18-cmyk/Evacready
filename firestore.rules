@@ -44,14 +44,17 @@ service cloud.firestore {
       return isAuthenticated() && callerExists() && callerProfile().role == 'staff';
     }
     function isValidUser(data) {
-      return data.keys().hasOnly(['uid', 'email', 'name', 'role', 'barangay', 'phone', 'verificationId', 'status', 'evacuationCenterId', 'provider', 'verified', 'idPhotoUrl', 'lastNotificationReadAt', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasOnly(['uid', 'email', 'name', 'role', 'address', 'barangay', 'phone', 'idType', 'idNumber', 'verificationId', 'status', 'evacuationCenterId', 'provider', 'verified', 'idPhotoUrl', 'lastNotificationReadAt', 'createdAt', 'updatedAt']) &&
         data.keys().hasAll(['uid', 'email', 'name', 'role', 'barangay', 'phone', 'provider', 'createdAt', 'updatedAt']) &&
         data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
         data.email is string && data.email.size() > 0 && data.email.size() <= 254 &&
         data.name is string && data.name.size() <= 120 &&
         data.role in ['user', 'staff', 'admin'] &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 500)) &&
         data.barangay is string && data.barangay.size() <= 80 &&
         data.phone is string && data.phone.size() <= 30 &&
+        (!('idType' in data) || (data.idType is string && data.idType.size() <= 80)) &&
+        (!('idNumber' in data) || (data.idNumber is string && data.idNumber.size() <= 100)) &&
         (!('verificationId' in data) || (data.verificationId is string && data.verificationId.size() > 0 && data.verificationId.size() <= 100)) &&
         (!('status' in data) || (data.status is string && data.status in ['Active', 'Inactive'])) &&
         (!('evacuationCenterId' in data) || (data.evacuationCenterId is string && data.evacuationCenterId.size() <= 128)) &&
@@ -75,18 +78,44 @@ service cloud.firestore {
         data.createdAt is timestamp && data.updatedAt is timestamp;
     }
     function isValidAnnouncement(data) {
-      return data.keys().hasOnly(['channel', 'type', 'audience', 'priority', 'title', 'message', 'authorUid', 'createdAt', 'barangay']) &&
+      return data.keys().hasOnly(['channel', 'type', 'audience', 'priority', 'title', 'message', 'authorUid', 'createdAt', 'barangay', 'recipientUids']) &&
         data.keys().hasAll(['channel', 'type', 'audience', 'priority', 'title', 'message', 'authorUid', 'createdAt']) &&
         data.channel in ['sms', 'web'] &&
         data.type in ['Information', 'Warning', 'Evacuation', 'Advisory'] &&
-        data.audience in ['all', 'evacuees', 'staff', 'barangay'] &&
+        data.audience in ['all', 'evacuees', 'staff', 'barangay', 'selected'] &&
+        (data.audience != 'selected' || data.channel == 'sms') &&
         data.priority in ['low', 'medium', 'high'] &&
         data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
         data.message is string && data.message.size() > 0 && data.message.size() <= 2000 &&
         data.authorUid == request.auth.uid &&
         data.createdAt is timestamp && data.createdAt == request.time &&
-        (data.audience == 'barangay') == ('barangay' in data) &&
-        (!('barangay' in data) || (data.barangay is string && data.barangay.size() > 0 && data.barangay.size() <= 80));
+        ((data.audience == 'barangay' || (data.audience == 'selected' && callerProfile().role == 'staff')) == ('barangay' in data)) &&
+        (!('barangay' in data) || (data.barangay is string && data.barangay.size() > 0 && data.barangay.size() <= 80)) &&
+        (data.audience == 'selected') == ('recipientUids' in data) &&
+        (!('recipientUids' in data) ||
+          (data.recipientUids is list && data.recipientUids.size() > 0 && data.recipientUids.size() <= 1000));
+    }
+    function isValidSmsDeliveryUpdate() {
+      let delivery = request.resource.data.smsDelivery;
+      return isCenterManager() &&
+        resource.data.authorUid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['smsDelivery', 'smsDeliveryUpdatedAt']) &&
+        delivery is map &&
+        delivery.keys().hasOnly(['status', 'provider', 'recipientCount', 'acceptedCount', 'queuedCount', 'failedCount', 'missingPhoneCount', 'duplicatePhoneCount', 'nextBatchIndex', 'totalBatches', 'currentBatchIndex', 'errorSummary']) &&
+        delivery.keys().hasAll(['status', 'provider', 'recipientCount', 'acceptedCount', 'queuedCount', 'failedCount', 'missingPhoneCount', 'duplicatePhoneCount', 'nextBatchIndex', 'totalBatches', 'currentBatchIndex']) &&
+        delivery.provider == 'iprogsms' &&
+        delivery.status in ['sending', 'queued', 'partial', 'failed', 'no_recipients'] &&
+        delivery.recipientCount is int && delivery.recipientCount >= 0 && delivery.recipientCount <= 400000 &&
+        delivery.acceptedCount is int && delivery.acceptedCount >= 0 && delivery.acceptedCount <= 400000 &&
+        delivery.queuedCount is int && delivery.queuedCount >= 0 && delivery.queuedCount <= 400000 &&
+        delivery.failedCount is int && delivery.failedCount >= 0 && delivery.failedCount <= 400000 &&
+        delivery.missingPhoneCount is int && delivery.missingPhoneCount >= 0 && delivery.missingPhoneCount <= 400000 &&
+        delivery.duplicatePhoneCount is int && delivery.duplicatePhoneCount >= 0 && delivery.duplicatePhoneCount <= 400000 &&
+        delivery.nextBatchIndex is int && delivery.nextBatchIndex >= 0 && delivery.nextBatchIndex <= 10000 &&
+        delivery.totalBatches is int && delivery.totalBatches > 0 && delivery.totalBatches <= 10000 &&
+        delivery.currentBatchIndex is int && delivery.currentBatchIndex >= 0 && delivery.currentBatchIndex < delivery.totalBatches &&
+        (!('errorSummary' in delivery) || (delivery.errorSummary is string && delivery.errorSummary.size() <= 500)) &&
+        request.resource.data.smsDeliveryUpdatedAt is timestamp;
     }
     function isValidFloodProneBarangay(data) {
       return data.keys().hasOnly(['barangay', 'updatedBy', 'updatedAt']) &&
@@ -194,8 +223,8 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if request.auth != null;
       allow create: if isValidUser(request.resource.data) &&
-        ((isAuthenticated() && request.auth.uid == userId && request.resource.data.role == 'user' &&
-          'verificationId' in request.resource.data && request.resource.data.verificationId.size() > 0) || isAdmin());
+        request.resource.data.uid == userId &&
+        ((isAuthenticated() && request.auth.uid == userId && request.resource.data.role == 'user') || isAdmin());
       allow update: if isAdmin() || isOwnProfileUpdate(userId) || isStaffSelfStatusUpdate(userId) || isStaffOwnerUpdate() || isStaffStatusUpdate() || isStaffEvacuationStatusUpdate();
       allow delete: if request.auth != null && (request.auth.uid == userId || isAdmin() || isStaffOwnerDelete());
 
@@ -232,11 +261,48 @@ service cloud.firestore {
         (isStaff() && resource.data.audience in ['staff', 'evacuees', 'all']) ||
         (isResident() && resource.data.audience == 'all') ||
         (isResident() && resource.data.audience == 'evacuees') ||
+        resource.data.authorUid == request.auth.uid ||
+        (resource.data.audience == 'selected' &&
+          'recipientUids' in resource.data &&
+          request.auth.uid in resource.data.recipientUids) ||
         (resource.data.audience == 'barangay' && (isStaff() || isResident()) &&
           callerProfile().barangay.lower().trim() == resource.data.barangay.lower().trim());
       allow create: if isCenterManager() && isValidAnnouncement(request.resource.data) &&
-        (isAdmin() || (isStaff() && request.resource.data.audience == 'barangay' && isStaffForBarangay(request.resource.data.barangay)));
+        (isAdmin() || (isStaff() && request.resource.data.audience in ['barangay', 'selected'] && isStaffForBarangay(request.resource.data.barangay)));
+      allow update: if isValidSmsDeliveryUpdate();
       allow delete: if isAdmin();
+
+      match /smsDeliveryLogs/{logId} {
+        allow read: if isAdmin() ||
+          (isCenterManager() && get(/databases/$(database)/documents/announcements/$(announcementId)).data.authorUid == request.auth.uid);
+        allow create: if isCenterManager() &&
+          get(/databases/$(database)/documents/announcements/$(announcementId)).data.authorUid == request.auth.uid &&
+          logId == request.resource.data.recipientUid &&
+          request.resource.data.keys().hasOnly(['provider', 'recipientUid', 'phoneNumber', 'status', 'providerMessageId', 'providerStatus', 'providerMessage', 'providerResponse', 'errorCode', 'createdAt', 'updatedAt']) &&
+          request.resource.data.keys().hasAll(['provider', 'recipientUid', 'phoneNumber', 'status', 'providerMessageId', 'providerStatus', 'providerMessage', 'providerResponse', 'errorCode', 'createdAt', 'updatedAt']) &&
+          request.resource.data.provider == 'iprogsms' &&
+          request.resource.data.recipientUid is string && request.resource.data.recipientUid.size() > 0 && request.resource.data.recipientUid.size() <= 128 &&
+          request.resource.data.phoneNumber is string && request.resource.data.phoneNumber.size() <= 30 &&
+          request.resource.data.status in ['sending', 'failed'] &&
+          request.resource.data.providerMessageId is string && request.resource.data.providerMessageId.size() <= 200 &&
+          request.resource.data.providerStatus is string && request.resource.data.providerStatus.size() <= 40 &&
+          request.resource.data.providerMessage is string && request.resource.data.providerMessage.size() <= 500 &&
+          request.resource.data.providerResponse is string && request.resource.data.providerResponse.size() <= 1500 &&
+          request.resource.data.errorCode is string && request.resource.data.errorCode.size() <= 100 &&
+          request.resource.data.createdAt is timestamp && request.resource.data.updatedAt is timestamp;
+        allow update: if isCenterManager() &&
+          get(/databases/$(database)/documents/announcements/$(announcementId)).data.authorUid == request.auth.uid &&
+          resource.data.status == 'sending' &&
+          request.resource.data.status in ['queued', 'failed'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'providerMessageId', 'providerStatus', 'providerMessage', 'providerResponse', 'errorCode', 'updatedAt']) &&
+          request.resource.data.providerMessageId is string && request.resource.data.providerMessageId.size() <= 200 &&
+          request.resource.data.providerStatus is string && request.resource.data.providerStatus.size() <= 40 &&
+          request.resource.data.providerMessage is string && request.resource.data.providerMessage.size() <= 500 &&
+          request.resource.data.providerResponse is string && request.resource.data.providerResponse.size() <= 1500 &&
+          request.resource.data.errorCode is string && request.resource.data.errorCode.size() <= 100 &&
+          request.resource.data.updatedAt is timestamp;
+        allow delete: if false;
+      }
     }
 
     match /floodProneBarangays/{barangayId} {

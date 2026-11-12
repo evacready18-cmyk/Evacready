@@ -65,7 +65,7 @@ function UserSection({ page, currentUid }) {
   useEffect(() => {
     if (page !== 'user-announcement' || !currentUid) return undefined
     markCurrentUserNotificationsRead().catch((error) => console.error('Error marking notifications as read:', error))
-    return subscribeToAnnouncements(setAnnouncements, ['all', 'evacuees', 'barangay'], profile?.barangay)
+    return subscribeToAnnouncements(setAnnouncements, ['all', 'evacuees', 'barangay', 'selected'], profile?.barangay)
   }, [page, currentUid, profile?.barangay])
 
   useEffect(() => {
@@ -221,7 +221,7 @@ function UserSection({ page, currentUid }) {
                 </div>
                 <div className="resident-id-card__code">
                   {currentUid && <QRCodeSVG value={currentUid} size={118} level="M" includeMargin />}
-                  <span>Scan for check-in</span>
+                  <span>Scan for check-in or check-out</span>
                 </div>
               </div>
               <p className="resident-id-card__footer">Emergency resident identification</p>
