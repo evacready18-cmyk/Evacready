@@ -291,6 +291,52 @@
   font-size: 14px;
 }
 
+.legal-notice {
+  margin: 2px 0 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.legal-notice a {
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.register-legal-notice {
+  margin: 12px 0 0;
+}
+
+.legal-consent {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 10px;
+  align-items: start;
+  margin: 12px 0 4px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.legal-consent input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: #ffffff;
+  cursor: pointer;
+}
+
+.legal-consent a {
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 @media (max-width: 860px) {
   .homepage-card {
     grid-template-columns: 1fr;

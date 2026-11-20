@@ -25,7 +25,8 @@ const ADMIN_PAGES = new Set([
 ])
 
 function App() {
-  const [page, setPage] = useState('login')
+  const initialView = new URLSearchParams(window.location.search).get('view')
+  const [page, setPage] = useState(initialView === 'register' ? 'register' : 'login')
   const [isInitializing, setIsInitializing] = useState(true)
   const [staffBarangay, setStaffBarangay] = useState('')
   const [currentUid, setCurrentUid] = useState('')
@@ -114,7 +115,8 @@ function App() {
         // User is not logged in
         setCurrentUid('')
         setIsResidentVerified(false)
-        setPage('login')
+        const requestedView = new URLSearchParams(window.location.search).get('view')
+        setPage(requestedView === 'register' ? 'register' : 'login')
         setIsInitializing(false)
       }
     })
@@ -124,6 +126,7 @@ function App() {
   const handleLogin = async ({ email, password }) => {
     try {
       const user = await signInWithEmailPassword(email, password)
+      window.history.replaceState({}, '', '/')
       setCurrentUid(user.uid)
       const { role, barangay, verified } = await resolveRoleAndBarangay(user.uid, email)
       setIsResidentVerified(verified)
@@ -139,6 +142,7 @@ function App() {
     window.localStorage.setItem(emailKey, payload.role)
     try {
       const user = await registerWithEmailPassword(payload)
+      window.history.replaceState({}, '', '/')
       setCurrentUid(user.uid)
       setIsResidentVerified(false)
       if (payload.role === 'staff') {
@@ -159,6 +163,7 @@ function App() {
   const handleGoogleLogin = async () => {
     try {
       const user = await signInWithGoogle()
+      window.history.replaceState({}, '', '/')
       const email = user.email.trim().toLowerCase()
       setCurrentUid(user.uid)
       const { role, barangay, verified } = await resolveRoleAndBarangay(user.uid, email)

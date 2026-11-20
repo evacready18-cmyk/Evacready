@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { PhoneCall } from 'lucide-react'
-import { changeCurrentUserPassword, markCurrentUserNotificationsRead, subscribeToAnnouncements, subscribeToResidentEvacueeHistory, subscribeToUserProfile } from '../../../services/firebase'
+import { changeCurrentUserPassword, markCurrentUserNotificationsRead, subscribeToAnnouncements, subscribeToResidentEvacueeHistory, subscribeToUserProfile, updateUserProfileFields } from '../../../services/firebase'
 import { BARANGAYS } from '../../data/barangays'
 import '../css/section.css'
 
@@ -33,12 +33,16 @@ function historyDateKey(timestamp) {
 function UserSection({ page, currentUid }) {
   const title = sectionTitles[page] || 'My Profile'
   const [profile, setProfile] = useState(null)
-  const [form, setForm] = useState({ name: '', phone: '', address: '', barangay: '' })
+  const [form, setForm] = useState({ name: '', phone: '', age: '', vulnerableSector: '', barangay: '' })
   const [isLoading, setIsLoading] = useState(page === 'user-information')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isChangingPassword, setIsChangingPassword] = useState(false)
   const [message, setMessage] = useState('')
+  const [sectorMessage, setSectorMessage] = useState('')
+  const [isSavingSector, setIsSavingSector] = useState(false)
   const [announcements, setAnnouncements] = useState([])
   const [history, setHistory] = useState([])
   const [historySearch, setHistorySearch] = useState('')
@@ -54,7 +58,8 @@ function UserSection({ page, currentUid }) {
       setForm({
         name: nextProfile?.name || '',
         phone: nextProfile?.phone || '',
-        address: nextProfile?.address || '',
+        age: nextProfile?.age ? String(nextProfile.age) : '',
+        vulnerableSector: nextProfile?.vulnerableSector || 'None',
         barangay: nextProfile?.barangay || '',
       })
       setIsLoading(false)
@@ -88,10 +93,24 @@ function UserSection({ page, currentUid }) {
   const activeHistoryCount = history.filter((record) => record.status === 'Active').length
   const checkedOutHistoryCount = history.filter((record) => record.status === 'Checked out').length
 
+  const handleChangeVulnerableSector = async () => {
+    if (!currentUid || !form.vulnerableSector) return
+    setIsSavingSector(true)
+    setSectorMessage('')
+    try {
+      await updateUserProfileFields(currentUid, { vulnerableSector: form.vulnerableSector })
+      setSectorMessage('Vulnerable sector updated.')
+    } catch (error) {
+      setSectorMessage(error.message || 'Unable to update vulnerable sector.')
+    } finally {
+      setIsSavingSector(false)
+    }
+  }
+
   const handleChangePassword = async (event) => {
     event.preventDefault()
-    if (newPassword.length < 6) {
-      setMessage('Password must be at least 6 characters long.')
+    if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
+      setMessage('Password must be at least 8 characters and contain an uppercase letter and a special character.')
       return
     }
     if (newPassword !== confirmPassword) {
@@ -163,9 +182,46 @@ function UserSection({ page, currentUid }) {
                     <input name="phone" value={form.phone} readOnly aria-readonly="true" type="tel" autoComplete="tel" required />
                   </label>
                   <label>
-                    Address
-                    <input name="address" value={form.address} readOnly aria-readonly="true" type="text" autoComplete="street-address" required />
+                    Age
+                    <input name="age" value={form.age} readOnly aria-readonly="true" type="number" required />
                   </label>
+                  <label>
+                    Vulnerable sector
+                    <select
+                      name="vulnerableSector"
+                      value={form.vulnerableSector}
+                      onChange={(event) => {
+                        setForm((current) => ({ ...current, vulnerableSector: event.target.value }))
+                        setSectorMessage('')
+                      }}
+                      required
+                    >
+                      <option value="">Select vulnerable sector</option>
+                      <option value="None">None</option>
+                      <option value="Senior Citizen">Senior Citizen</option>
+                      <option value="Person with Disability">Person with Disability</option>
+                      <option value="Pregnant Woman">Pregnant Woman</option>
+                      <option value="Lactating Mother">Lactating Mother</option>
+                      <option value="Infant/Child">Infant/Child</option>
+                      <option value="Solo Parent">Solo Parent</option>
+                      <option value="Indigenous People">Indigenous People</option>
+                    </select>
+                  </label>
+                  <div className="resident-sector-actions">
+                    <button
+                      type="button"
+                      className="resident-profile-save"
+                      onClick={handleChangeVulnerableSector}
+                      disabled={isSavingSector || form.vulnerableSector === (profile?.vulnerableSector || '')}
+                    >
+                      {isSavingSector ? 'Saving...' : 'Save vulnerable sector'}
+                    </button>
+                    {sectorMessage && (
+                      <p className={`resident-profile-message${sectorMessage === 'Vulnerable sector updated.' ? ' success' : ''}`} role="status">
+                        {sectorMessage}
+                      </p>
+                    )}
+                  </div>
                   <label>
                     Barangay
                     <select name="barangay" value={form.barangay} disabled required>
@@ -178,11 +234,17 @@ function UserSection({ page, currentUid }) {
                   <h3>Change password</h3>
                   <label>
                     New password
-                    <input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={6} required />
+                    <span className="password-input-wrap">
+                      <input type={showNewPassword ? 'text' : 'password'} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required />
+                      <button type="button" className="password-toggle" onClick={() => setShowNewPassword((value) => !value)} aria-label={showNewPassword ? 'Hide password' : 'Show password'}>{showNewPassword ? 'Hide' : 'Show'}</button>
+                    </span>
                   </label>
                   <label>
                     Confirm new password
-                    <input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={6} required />
+                    <span className="password-input-wrap">
+                      <input type={showConfirmPassword ? 'text' : 'password'} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required />
+                      <button type="button" className="password-toggle" onClick={() => setShowConfirmPassword((value) => !value)} aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}>{showConfirmPassword ? 'Hide' : 'Show'}</button>
+                    </span>
                   </label>
                   {message && <p className={`resident-profile-message${message === 'Password updated.' ? ' success' : ''}`} role="status">{message}</p>}
                   <button type="submit" className="resident-profile-save" disabled={isChangingPassword}>
@@ -215,7 +277,8 @@ function UserSection({ page, currentUid }) {
                   </div>
                   <div className="resident-id-card__details">
                     <p>{profile?.barangay || 'Barangay not recorded'}</p>
-                    <p>{profile?.address || 'Address not recorded'}</p>
+                    <p>{profile?.age ? `Age: ${profile.age}` : 'Age not recorded'}</p>
+                    <p>{profile?.vulnerableSector || 'Vulnerable sector not recorded'}</p>
                     <p>{profile?.phone || 'Phone not recorded'}</p>
                   </div>
                 </div>
@@ -255,7 +318,8 @@ function UserSection({ page, currentUid }) {
                 <p><strong>ID type</strong>{profile?.idType || 'Not recorded'}</p>
                 <p><strong>ID number</strong>{profile?.idNumber || 'Not recorded'}</p>
                 <p><strong>Name</strong>{profile?.name || 'Not recorded'}</p>
-                <p><strong>Address</strong>{profile?.address || 'Not recorded'}</p>
+                <p><strong>Age</strong>{profile?.age || 'Not recorded'}</p>
+                <p><strong>Vulnerable sector</strong>{profile?.vulnerableSector || 'Not recorded'}</p>
                 <p><strong>Barangay</strong>{profile?.barangay || 'Not recorded'}</p>
                 <p><strong>Phone number</strong>{profile?.phone || 'Not recorded'}</p>
               </div>

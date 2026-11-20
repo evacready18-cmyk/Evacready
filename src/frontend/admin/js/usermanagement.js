@@ -24,6 +24,8 @@ function normalizeUser(raw) {
     idType: raw.idType || '',
     idNumber: raw.idNumber || '',
     idPhotoUrl: raw.idPhotoUrl || '',
+    age: raw.age || '',
+    vulnerableSector: raw.vulnerableSector || '',
     verified: Boolean(raw.verified),
   }
 }
@@ -48,6 +50,7 @@ function UserManagementPage({ allowedRole = 'Staff', barangay = '' } = {}) {
   const [activationCenterId, setActivationCenterId] = React.useState('')
   const [isActivating, setIsActivating] = React.useState(false)
   const [showCreateStaff, setShowCreateStaff] = React.useState(false)
+  const [showStaffPassword, setShowStaffPassword] = React.useState(false)
   const [staffForm, setStaffForm] = React.useState({
     name: '',
     email: '',
@@ -186,8 +189,8 @@ function UserManagementPage({ allowedRole = 'Staff', barangay = '' } = {}) {
       return
     }
 
-    if (staffForm.password.length < 6) {
-      alert('Password must be at least 6 characters long')
+    if (staffForm.password.length < 8 || !/[A-Z]/.test(staffForm.password) || !/[^A-Za-z0-9]/.test(staffForm.password)) {
+      alert('Password must be at least 8 characters and contain an uppercase letter and a special character')
       return
     }
 
@@ -206,6 +209,7 @@ function UserManagementPage({ allowedRole = 'Staff', barangay = '' } = {}) {
       window.localStorage.setItem(`${emailKey}-barangay`, staffForm.barangay)
 
       setShowCreateStaff(false)
+      setShowStaffPassword(false)
       setStaffForm({ name: '', email: '', password: '', barangay: '' })
       alert(`Staff account created successfully!\n\nEmail: ${firebaseUser.email}\nPassword: ${staffForm.password}\n\nThe account is now available in Firebase and can be used to log in to the system.`)
     } catch (error) {
@@ -219,6 +223,7 @@ function UserManagementPage({ allowedRole = 'Staff', barangay = '' } = {}) {
 
   const handleCloseCreateStaff = () => {
     setShowCreateStaff(false)
+    setShowStaffPassword(false)
     setStaffForm({ name: '', email: '', password: '', barangay: '' })
   }
 
@@ -353,19 +358,27 @@ function UserManagementPage({ allowedRole = 'Staff', barangay = '' } = {}) {
       { className: 'modal-overlay', onClick: handleCloseModal },
       section(
         'div',
-        { className: 'modal-content', onClick: (e) => e.stopPropagation() },
+        { className: `modal-content${actionType === 'verify' ? ' verification-modal' : ''}`, onClick: (e) => e.stopPropagation() },
         actionType === 'verify' && section(
           React.Fragment,
           null,
           section('h3', null, 'Verify Account?'),
           section('div', { className: 'modal-body' },
             section('p', null, `Review ${selectedUser.name}'s submitted ID before verifying this account.`),
-            section('p', null, section('strong', null, 'ID type: '), selectedUser.idType || 'Not provided'),
-            section('p', null, section('strong', null, 'ID number: '), selectedUser.idNumber || 'Not provided'),
-            selectedUser.idPhotoUrl && section(
-              'a',
-              { href: selectedUser.idPhotoUrl, target: '_blank', rel: 'noopener noreferrer' },
-              section('img', { src: selectedUser.idPhotoUrl, alt: `${selectedUser.name}'s submitted ID`, className: 'verification-id-photo' }),
+            section('div', { className: 'verification-layout' },
+              section('div', { className: 'verification-review-grid' },
+                section('p', null, section('strong', null, 'Full name: '), selectedUser.name || 'Not provided'),
+                section('p', null, section('strong', null, 'Barangay: '), selectedUser.barangay || 'Not provided'),
+                section('p', null, section('strong', null, 'Age: '), selectedUser.age || 'Not provided'),
+                section('p', null, section('strong', null, 'Vulnerable sector: '), selectedUser.vulnerableSector || 'Not provided'),
+                section('p', null, section('strong', null, 'ID type: '), selectedUser.idType || 'Not provided'),
+                section('p', null, section('strong', null, 'ID number: '), selectedUser.idNumber || 'Not provided'),
+              ),
+              selectedUser.idPhotoUrl && section(
+                'a',
+                { href: selectedUser.idPhotoUrl, target: '_blank', rel: 'noopener noreferrer', className: 'verification-photo-link' },
+                section('img', { src: selectedUser.idPhotoUrl, alt: `${selectedUser.name}'s submitted ID`, className: 'verification-id-photo' }),
+              ),
             ),
           ),
           section(
@@ -510,13 +523,19 @@ function UserManagementPage({ allowedRole = 'Staff', barangay = '' } = {}) {
             { className: 'form-group' },
             section('label', null, 'Password *'),
             section('input', {
-              type: 'password',
+              type: showStaffPassword ? 'text' : 'password',
               value: staffForm.password,
               onChange: (e) => setStaffForm({ ...staffForm, password: e.target.value }),
-              placeholder: 'Enter password (min 6 characters)',
+              placeholder: 'Enter password (8+ chars, uppercase, special)',
               className: 'modal-input',
             }),
-            section('small', { className: 'password-hint' }, 'Password must be at least 6 characters long'),
+            section('button', {
+              type: 'button',
+              className: 'staff-password-toggle',
+              onClick: () => setShowStaffPassword((value) => !value),
+              'aria-label': showStaffPassword ? 'Hide password' : 'Show password',
+            }, showStaffPassword ? 'Hide' : 'Show'),
+            section('small', { className: 'password-hint' }, 'Password must be at least 8 characters and contain an uppercase letter and a special character'),
           ),
           section(
             'div',

@@ -145,6 +145,37 @@
   opacity: 0.7;
 }
 
+.resident-sector-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.resident-password-form .password-input-wrap {
+  position: relative;
+  display: block;
+}
+
+.resident-password-form .password-input-wrap input {
+  width: 100%;
+  padding-right: 52px;
+  box-sizing: border-box;
+}
+
+.resident-password-form .password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .resident-profile-qr {
   align-self: start;
   text-align: center;

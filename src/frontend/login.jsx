@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import './login.css'
 
 export function initLogin() {
@@ -144,6 +144,12 @@ function LoginHomepage({ onContinue, onCreateAccount, onGoogleAccount }) {
               '🔵 Continue with Google'
             )}
           </button>
+          <p className="legal-notice">
+            By signing in, you acknowledge the{' '}
+            <a href="/privacy.html?from=login" target="_blank" rel="noopener noreferrer">Privacy Notice</a>
+            {' '}and <a href="/terms.html?from=login" target="_blank" rel="noopener noreferrer">Terms of Use</a>.
+            EvacReady processes personal data under the Data Privacy Act of 2012 (Republic Act No. 10173).
+          </p>
         </form>
       </div>
     </div>

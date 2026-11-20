@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Notice - EvacReady</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 45%, #4f46e5 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 56px 24px 80px; }
+    .eyebrow { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: #bfdbfe; }
+    h1 { margin: 0 0 12px; font-size: clamp(2rem, 4vw, 2.8rem); color: #ffffff; }
+    .updated { margin: 0 0 30px; color: rgba(255, 255, 255, 0.82); }
+    .card { background: #ffffff; border-radius: 20px; padding: 28px 32px; margin-bottom: 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18); }
+    .card h2 { margin: 0 0 14px; color: #1d4ed8; }
+    .card p, .card li { line-height: 1.7; color: #334155; }
+    .card ul { padding-left: 22px; }
+    a { color: #1d4ed8; }
+    .back-link { display: inline-flex; margin-top: 8px; color: #ffffff; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p class="eyebrow">EvacReady</p>
+    <h1>Privacy Notice</h1>
+    <p class="updated">Effective: November 20, 2026</p>
+
+    <section class="card">
+      <h2>About this notice</h2>
+      <p>This Privacy Notice explains how EvacReady collects, uses, stores, shares, and protects personal data in accordance with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173), its implementing rules and regulations, and other applicable laws.</p>
+    </section>
+
+    <section class="card">
+      <h2>Personal data we collect</h2>
+      <ul>
+        <li>Account information: name, email address, password credential managed by the authentication provider, role, and phone number.</li>
+        <li>Resident verification information: address, barangay, ID type, ID number, and ID photo.</li>
+        <li>Emergency response records: evacuation center check-in and check-out records, QR or resident identification data, alerts, and reports submitted through the platform.</li>
+        <li>Technical information: basic account and security records needed to operate, troubleshoot, and secure the service.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>How we use personal data</h2>
+      <p>We process personal data to create and secure accounts; verify residents; assign role-based access; send emergency alerts; manage evacuation centers and evacuee records; provide reporting and response coordination; comply with legal obligations; and prevent fraud or misuse. Processing is limited to purposes necessary for EvacReady's emergency response functions.</p>
+    </section>
+
+    <section class="card">
+      <h2>Sharing and retention</h2>
+      <p>Personal data may be accessible to authorized EvacReady administrators and emergency response staff when needed for their assigned duties. We may use service providers, such as authentication, database, file storage, and communication providers, that process data on our behalf. Data is retained only for as long as necessary for the stated purposes, operational requirements, or applicable legal requirements.</p>
+    </section>
+
+    <section class="card">
+      <h2>Your data privacy rights</h2>
+      <p>Subject to applicable law and lawful exceptions, you may request access to or correction of inaccurate personal data, object to certain processing, request deletion where appropriate, and exercise other rights under the Data Privacy Act. You may also withdraw consent in circumstances where processing depends on consent; withdrawal does not affect processing previously made lawful.</p>
+    </section>
+
+    <section class="card">
+      <h2>Security and contact</h2>
+      <p>We use reasonable organizational, physical, and technical safeguards appropriate to the information we process. No internet system is completely secure. For privacy requests or concerns, contact the EvacReady administrator designated for your barangay or locality.</p>
+      <p>For guidance on the law and to submit concerns to the Philippines' independent data privacy authority, visit the <a href="https://privacy.gov.ph/" target="_blank" rel="noopener noreferrer">National Privacy Commission</a>. The full text of the <a href="https://privacy.gov.ph/data-privacy-act/" target="_blank" rel="noopener noreferrer">Data Privacy Act of 2012</a> is available through the Commission.</p>
+    </section>
+
+    <a class="back-link" id="back-link" href="/">&larr; Back to EvacReady</a>
+  </main>
+  <script>
+    const from = new URLSearchParams(window.location.search).get('from');
+    const backLink = document.getElementById('back-link');
+    if (from === 'register') {
+      backLink.href = '/?view=register';
+      backLink.textContent = '\u2190 Back to registration';
+    } else if (from === 'login') {
+      backLink.href = '/';
+      backLink.textContent = '\u2190 Back to sign in';
+    }
+  </script>
+</body>
+</html>

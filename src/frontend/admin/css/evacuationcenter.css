@@ -156,6 +156,59 @@
   gap: 14px;
 }
 
+.center-cell-button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.center-residents-modal {
+  max-width: 680px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.center-residents-subtitle {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.center-residents-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.center-resident-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.center-resident-row > div {
+  display: grid;
+  gap: 4px;
+}
+
+.center-resident-row span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.center-residents-empty {
+  margin: 8px 0;
+  color: #64748b;
+  text-align: center;
+}
+
 .center-image {
   width: 72px;
   height: 72px;

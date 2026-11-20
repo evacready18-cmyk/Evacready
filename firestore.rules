@@ -44,13 +44,15 @@ service cloud.firestore {
       return isAuthenticated() && callerExists() && callerProfile().role == 'staff';
     }
     function isValidUser(data) {
-      return data.keys().hasOnly(['uid', 'email', 'name', 'role', 'address', 'barangay', 'phone', 'idType', 'idNumber', 'verificationId', 'status', 'evacuationCenterId', 'provider', 'verified', 'idPhotoUrl', 'lastNotificationReadAt', 'createdAt', 'updatedAt']) &&
+      return data.keys().hasOnly(['uid', 'email', 'name', 'role', 'address', 'age', 'vulnerableSector', 'barangay', 'phone', 'idType', 'idNumber', 'verificationId', 'status', 'evacuationCenterId', 'provider', 'verified', 'idPhotoUrl', 'lastNotificationReadAt', 'createdAt', 'updatedAt']) &&
         data.keys().hasAll(['uid', 'email', 'name', 'role', 'barangay', 'phone', 'provider', 'createdAt', 'updatedAt']) &&
         data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
         data.email is string && data.email.size() > 0 && data.email.size() <= 254 &&
         data.name is string && data.name.size() <= 120 &&
         data.role in ['user', 'staff', 'admin'] &&
         (!('address' in data) || (data.address is string && data.address.size() <= 500)) &&
+        (!('age' in data) || (data.age is int && data.age >= 1 && data.age <= 120)) &&
+        (!('vulnerableSector' in data) || (data.vulnerableSector is string && data.vulnerableSector.size() <= 80)) &&
         data.barangay is string && data.barangay.size() <= 80 &&
         data.phone is string && data.phone.size() <= 30 &&
         (!('idType' in data) || (data.idType is string && data.idType.size() <= 80)) &&
@@ -125,12 +127,13 @@ service cloud.firestore {
         data.updatedAt is timestamp && data.updatedAt == request.time;
     }
     function isValidCheckIn(centerId, data) {
-      return data.keys().hasOnly(['residentUid', 'residentName', 'phone', 'barangay', 'barangayKey', 'centerName', 'historyId', 'checkedInAt']) &&
-        data.keys().hasAll(['residentUid', 'residentName', 'phone', 'barangay', 'barangayKey', 'centerName', 'historyId', 'checkedInAt']) &&
+      return data.keys().hasOnly(['residentUid', 'residentName', 'phone', 'barangay', 'barangayKey', 'vulnerableSector', 'centerName', 'historyId', 'checkedInAt']) &&
+        data.keys().hasAll(['residentUid', 'residentName', 'phone', 'barangay', 'barangayKey', 'vulnerableSector', 'centerName', 'historyId', 'checkedInAt']) &&
         data.residentName is string && data.residentName.size() <= 120 &&
         data.phone is string && data.phone.size() <= 30 &&
         data.barangay is string && data.barangay.size() > 0 && data.barangay.size() <= 80 &&
         data.barangayKey is string && data.barangayKey.size() > 0 && data.barangayKey.size() <= 80 &&
+        data.vulnerableSector is string && data.vulnerableSector.size() <= 80 &&
         data.centerName is string && data.centerName.size() > 0 && data.centerName.size() <= 120 &&
         data.historyId is string && data.historyId.size() > 0 && data.historyId.size() <= 128 &&
         data.residentName == get(/databases/$(database)/documents/users/$(data.residentUid)).data.name &&

@@ -2,7 +2,7 @@ import React from 'react'
 import '../css/evacuationcenter.css'
 import '../css/evacuationcenter-modal.css'
 import { BARANGAYS } from '../../data/barangays.js'
-import { createEvacuationCenter, deleteEvacuationCenter, subscribeToEvacuationCenters } from '../../../services/firebase.js'
+import { createEvacuationCenter, deleteEvacuationCenter, subscribeToEvacuationCenters, subscribeToCenterCheckIns } from '../../../services/firebase.js'
 import { uploadToCloudinary } from '../../../services/cloudinary.js'
 
 const defaultImage = 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=800&q=80'
@@ -23,8 +23,17 @@ function EvacuationCenterPage({ openAddCenter = false }) {
   const [deletingCenterId, setDeletingCenterId] = React.useState('')
   const [newCenter, setNewCenter] = React.useState({ name: '', barangay: '', location: '', coords: '', capacity: '', imageUrl: '' })
   const [isUploadingImage, setIsUploadingImage] = React.useState(false)
+  const [selectedCenter, setSelectedCenter] = React.useState(null)
+  const [centerResidents, setCenterResidents] = React.useState([])
 
   React.useEffect(() => subscribeToEvacuationCenters(setCenters), [])
+  React.useEffect(() => {
+    if (!selectedCenter) {
+      setCenterResidents([])
+      return undefined
+    }
+    return subscribeToCenterCheckIns(selectedCenter.id, setCenterResidents)
+  }, [selectedCenter])
 
   const preparedCenters = React.useMemo(() => centers.map((center) => {
     const capacity = Number(center.capacity) || 0
@@ -111,7 +120,7 @@ function EvacuationCenterPage({ openAddCenter = false }) {
             const centerOccupancy = center.capacity - center.availableSlots
             const percentage = center.capacity ? Math.round((centerOccupancy / center.capacity) * 100) : 0
             return <tr key={center.id}>
-              <td><div className="center-cell"><img src={center.imageUrl || defaultImage} alt={center.name} className="center-image" /><div className="center-info"><strong>{center.name}</strong><span>Brgy. {center.barangay}</span></div></div></td>
+              <td><button type="button" className="center-cell center-cell-button" onClick={() => setSelectedCenter(center)}><img src={center.imageUrl || defaultImage} alt={center.name} className="center-image" /><div className="center-info"><strong>{center.name}</strong><span>Brgy. {center.barangay}</span></div></button></td>
               <td><div className="location-cell"><span>{center.location}</span>{center.coords && <span className="coords">{center.coords}</span>}</div></td>
               <td><strong>{center.capacity} Persons</strong></td>
               <td><div className="occupancy-cell"><strong>{centerOccupancy}</strong><span>{percentage}%</span><div className="occupancy-bar"><div className="occupancy-fill" style={{ width: `${percentage}%` }} /></div></div></td>
@@ -124,6 +133,40 @@ function EvacuationCenterPage({ openAddCenter = false }) {
         </tbody></table>
         <div className="table-footer"><span>Showing {filteredCenters.length} of {preparedCenters.length} centers</span></div>
       </div>
+      {selectedCenter && (
+        <div className="modal-overlay" onClick={() => setSelectedCenter(null)}>
+          <div className="modal-content center-residents-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h2 className="modal-title">{selectedCenter.name}</h2>
+                <p className="center-residents-subtitle">
+                  Brgy. {selectedCenter.barangay} - {centerResidents.length} resident(s) currently checked in
+                </p>
+              </div>
+              <button className="modal-close" type="button" onClick={() => setSelectedCenter(null)} aria-label="Close">x</button>
+            </div>
+            <div className="center-residents-list">
+              {centerResidents.map((resident) => (
+                <article className="center-resident-row" key={resident.id}>
+                  <div>
+                    <strong>{resident.residentName || 'Resident'}</strong>
+                    <span>{resident.phone || 'Phone not recorded'}</span>
+                  </div>
+                  <div>
+                    <span>{resident.barangay || 'Barangay not recorded'}</span>
+                    <span>
+                      Checked in: {resident.checkedInAt?.toDate ? resident.checkedInAt.toDate().toLocaleString() : 'Time not recorded'}
+                    </span>
+                  </div>
+                </article>
+              ))}
+              {!centerResidents.length && (
+                <p className="center-residents-empty">No residents are currently checked in at this evacuation center.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {isModalOpen && <div className="modal-overlay" onClick={closeModal}><div className="modal-content" onClick={(event) => event.stopPropagation()}>
         <div className="modal-header"><h2 className="modal-title">Add Evacuation Center</h2><button className="modal-close" type="button" onClick={closeModal} aria-label="Close">x</button></div>
         <div className="modal-body"><div className="form-grid">

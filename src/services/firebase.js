@@ -61,6 +61,8 @@ export async function syncUserProfile(user, extraData = {}, firestoreInstance = 
     address: extraData.address || "",
     barangay: extraData.barangay || "",
     phone: extraData.phone || "",
+    ...(extraData.age ? { age: extraData.age } : {}),
+    ...(extraData.vulnerableSector ? { vulnerableSector: extraData.vulnerableSector } : {}),
     ...(extraData.idType ? { idType: extraData.idType } : {}),
     ...(extraData.idNumber ? { idNumber: extraData.idNumber } : {}),
     status: extraData.status || (userSnapshot.exists() ? userSnapshot.data().status || "Inactive" : "Inactive"),
@@ -74,7 +76,7 @@ export async function syncUserProfile(user, extraData = {}, firestoreInstance = 
   return profile
 }
 
-export async function registerWithEmailPassword({ email, password, name, role = "user", address = "", barangay = "", phone = "", idType = "", idNumber = "", idPhotoUrl = "" }) {
+export async function registerWithEmailPassword({ email, password, name, role = "user", address = "", barangay = "", phone = "", age = "", vulnerableSector = "", idType = "", idNumber = "", idPhotoUrl = "" }) {
   let credential
   try {
     credential = await createUserWithEmailAndPassword(auth, email, password)
@@ -90,7 +92,7 @@ export async function registerWithEmailPassword({ email, password, name, role = 
 
   try {
     await updateProfile(credential.user, { displayName: name })
-    await syncUserProfile(credential.user, { name, role, address, barangay, phone, idType, idNumber, idPhotoUrl, provider: "email" })
+    await syncUserProfile(credential.user, { name, role, address, barangay, phone, age, vulnerableSector, idType, idNumber, idPhotoUrl, provider: "email" })
     return credential.user
   } catch (error) {
     await signOut(auth)
@@ -242,6 +244,7 @@ export async function checkIntoEvacuationCenter(centerId, residentUid) {
       phone: residentSnapshot.data().phone || "",
       barangay: residentSnapshot.data().barangay || "",
       barangayKey: normalizeBarangay(residentSnapshot.data().barangay),
+      vulnerableSector: residentSnapshot.data().vulnerableSector || "None",
       centerName: centerSnapshot.data().name || "Evacuation Center",
       historyId: historyRef.id,
       checkedInAt: serverTimestamp(),
@@ -258,6 +261,7 @@ export async function checkIntoEvacuationCenter(centerId, residentUid) {
       phone: residentSnapshot.data().phone || "",
       barangay: residentSnapshot.data().barangay || "",
       barangayKey: normalizeBarangay(residentSnapshot.data().barangay),
+      vulnerableSector: residentSnapshot.data().vulnerableSector || "None",
       centerId,
       centerName: centerSnapshot.data().name || "Evacuation Center",
     }
@@ -419,6 +423,23 @@ export function subscribeToEvacueeHistory({ barangay = "" } = {}, callback) {
     callback(snapshot.docs.map((record) => ({ id: record.id, ...record.data() })))
   }, (error) => {
     console.error("Error subscribing to evacuee history:", error)
+    callback([])
+  })
+}
+
+export function subscribeToCenterCheckIns(centerId, callback) {
+  if (!centerId) {
+    callback([])
+    return () => {}
+  }
+  const checkIns = collection(db, "evacuationCenters", centerId, "checkIns")
+  return onSnapshot(checkIns, (snapshot) => {
+    callback(snapshot.docs.map((checkIn) => ({
+      id: checkIn.id,
+      ...checkIn.data(),
+    })))
+  }, (error) => {
+    console.error("Error subscribing to evacuation-center check-ins:", error)
     callback([])
   })
 }

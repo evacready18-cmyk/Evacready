@@ -10,27 +10,42 @@ function RegisterForm({ onSubmit, onBack }) {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [phone, setPhone] = useState('')
-  const [address, setAddress] = useState('')
+  const [age, setAge] = useState('')
+  const [vulnerableSector, setVulnerableSector] = useState('')
   const [idNumber, setIdNumber] = useState('')
   const [idType, setIdType] = useState('')
   const [barangay, setBarangay] = useState('')
   const [idPhoto, setIdPhoto] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!name || !email || !password || !address || !barangay || !phone || !idType || !idNumber || !idPhoto) {
-      alert('Please fill all required fields, including your address, ID type, ID number, phone number, and ID photo.')
+    if (!acceptedTerms) {
+      alert('Please read and check the Privacy Notice and Terms of Use consent box before creating an account.')
+      return
+    }
+    if (!name || !email || !password || !age || !vulnerableSector || !barangay || !phone || !idType || !idNumber || !idPhoto) {
+      alert('Please fill all required fields, including age, vulnerable sector, ID type, ID number, phone number, and ID photo.')
+      return
+    }
+    const ageNumber = Number(age)
+    if (!Number.isInteger(ageNumber) || ageNumber < 1 || ageNumber > 120) {
+      alert('Please enter a valid age between 1 and 120.')
       return
     }
     if (!/^09\d{9}$/.test(phone) && !/^\+639\d{9}$/.test(phone)) {
       alert('Please enter a valid Philippine mobile number in 09XXXXXXXXX or +639XXXXXXXXX format.')
       return
     }
+    if (password.length < 8 || !/[A-Z]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+      alert('Password must be at least 8 characters and contain an uppercase letter and a special character.')
+      return
+    }
     setIsLoading(true)
     try {
       const idPhotoUrl = await uploadToCloudinary(idPhoto)
-      const payload = { role, name, email, password, address, barangay, phone, idType, idNumber, idPhotoUrl }
+      const payload = { role, name, email, password, age: ageNumber, vulnerableSector, barangay, phone, idType, idNumber, idPhotoUrl }
       if (onSubmit) {
         const wasRegistered = await onSubmit(payload)
         if (!wasRegistered) return
@@ -42,12 +57,14 @@ function RegisterForm({ onSubmit, onBack }) {
       setPassword('')
       setShowPassword(false)
       setPhone('')
-      setAddress('')
+      setAge('')
+      setVulnerableSector('')
       setIdNumber('')
       setIdType('')
       setBarangay('')
       setIdPhoto(null)
       setRole('user')
+      setAcceptedTerms(false)
     } catch (error) {
       alert(error.message || 'Unable to upload ID photo.')
     } finally {
@@ -89,7 +106,17 @@ function RegisterForm({ onSubmit, onBack }) {
         <div className="login-field">
           <label htmlFor="password">Password</label>
           <div className="password-input-wrap">
-            <input id="password" name="password" type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required />
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              minLength={8}
+              pattern="(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}"
+              title="Use at least 8 characters with one uppercase letter and one special character"
+              required
+            />
             <button
               type="button"
               className="password-toggle"
@@ -117,8 +144,23 @@ function RegisterForm({ onSubmit, onBack }) {
         </div>
 
         <div className="login-field">
-          <label htmlFor="address">Address</label>
-          <input id="address" name="address" type="text" placeholder="Enter your complete address" value={address} onChange={e => setAddress(e.target.value)} required />
+          <label htmlFor="age">Age</label>
+          <input id="age" name="age" type="number" min="1" max="120" inputMode="numeric" value={age} onChange={e => setAge(e.target.value)} required />
+        </div>
+
+        <div className="login-field">
+          <label htmlFor="vulnerableSector">Vulnerable sector</label>
+          <select id="vulnerableSector" name="vulnerableSector" value={vulnerableSector} onChange={e => setVulnerableSector(e.target.value)} required>
+            <option value="">Select vulnerable sector</option>
+            <option value="None">None</option>
+            <option value="Senior Citizen">Senior Citizen</option>
+            <option value="Person with Disability">Person with Disability</option>
+            <option value="Pregnant Woman">Pregnant Woman</option>
+            <option value="Lactating Mother">Lactating Mother</option>
+            <option value="Infant/Child">Infant/Child</option>
+            <option value="Solo Parent">Solo Parent</option>
+            <option value="Indigenous People">Indigenous People</option>
+          </select>
         </div>
 
         <div className="login-field">
@@ -162,6 +204,21 @@ function RegisterForm({ onSubmit, onBack }) {
         <button className="login-submit" type="submit" disabled={isLoading}>
           {isLoading ? 'Creating account...' : 'Create account'}
         </button>
+        <label className="legal-consent">
+          <input
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={e => setAcceptedTerms(e.target.checked)}
+            required
+          />
+          <span>
+            I have read and agree to the{' '}
+            <a href="/privacy.html?from=register" target="_blank" rel="noopener noreferrer">Privacy Notice</a>
+            {' '}and <a href="/terms.html?from=register" target="_blank" rel="noopener noreferrer">Terms of Use</a>.
+            I understand that my personal data will be processed under the Data Privacy Act of 2012
+            (Republic Act No. 10173).
+          </span>
+        </label>
         <button className="homepage-link secondary register-back" type="button" onClick={onBack}>
           Back to sign in
         </button>

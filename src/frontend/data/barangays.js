@@ -1,4 +1,4 @@
-// List of Poblacion barangays to use in forms and evacuee profiles
+// All barangays of the Municipality of Isabela, Negros Occidental
 export const BARANGAYS = [
   "Barangay 1",
   "Barangay 2",

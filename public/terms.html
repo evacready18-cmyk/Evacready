@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Use - EvacReady</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 45%, #4f46e5 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 56px 24px 80px; }
+    .eyebrow { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: #bfdbfe; }
+    h1 { margin: 0 0 12px; font-size: clamp(2rem, 4vw, 2.8rem); color: #ffffff; }
+    .updated { margin: 0 0 30px; color: rgba(255, 255, 255, 0.82); }
+    .card { background: #ffffff; border-radius: 20px; padding: 28px 32px; margin-bottom: 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18); }
+    .card h2 { margin: 0 0 14px; color: #1d4ed8; }
+    .card p, .card li { line-height: 1.7; color: #334155; }
+    .card ul { padding-left: 22px; }
+    a { color: #1d4ed8; }
+    .back-link { display: inline-flex; margin-top: 8px; color: #ffffff; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p class="eyebrow">EvacReady</p>
+    <h1>Terms of Use</h1>
+    <p class="updated">Effective: November 20, 2026</p>
+
+    <section class="card">
+      <h2>Acceptance</h2>
+      <p>By creating an account or using EvacReady, you agree to these Terms of Use and the <a href="/privacy.html">Privacy Notice</a>. If you do not agree, do not use the service.</p>
+    </section>
+
+    <section class="card">
+      <h2>Permitted use</h2>
+      <p>EvacReady is intended to support emergency preparedness, disaster alerts, evacuation center operations, and authorized local coordination. You may use the platform only for lawful purposes and within the role assigned to your account.</p>
+    </section>
+
+    <section class="card">
+      <h2>Account responsibility</h2>
+      <ul>
+        <li>Provide accurate, complete, and current registration information.</li>
+        <li>Keep account credentials confidential and notify an administrator of unauthorized access.</li>
+        <li>Do not impersonate another person or use the account of another resident, staff member, or administrator.</li>
+        <li>Do not attempt to bypass role-based access, security controls, or system restrictions.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Acceptable conduct</h2>
+      <p>You must not submit false or misleading emergency information, abuse alerts or chat features, upload malicious content, interfere with platform operations, or use collected data for purposes unrelated to emergency response.</p>
+    </section>
+
+    <section class="card">
+      <h2>Emergency-use notice</h2>
+      <p>EvacReady is an assistance platform and is not a substitute for official warnings or emergency services. If there is immediate danger, contact the appropriate Philippine emergency hotline or local disaster response office. Service availability and alert delivery may depend on network, device, and infrastructure conditions.</p>
+    </section>
+
+    <section class="card">
+      <h2>Privacy and changes</h2>
+      <p>Personal data is handled according to the Privacy Notice and the Data Privacy Act of 2012 (Republic Act No. 10173). We may update these terms to reflect operational or legal changes; continued use after an update means you accept the revised terms.</p>
+    </section>
+
+    <a class="back-link" id="back-link" href="/">&larr; Back to EvacReady</a>
+  </main>
+  <script>
+    const from = new URLSearchParams(window.location.search).get('from');
+    const backLink = document.getElementById('back-link');
+    if (from === 'register') {
+      backLink.href = '/?view=register';
+      backLink.textContent = '\u2190 Back to registration';
+    } else if (from === 'login') {
+      backLink.href = '/';
+      backLink.textContent = '\u2190 Back to sign in';
+    }
+  </script>
+</body>
+</html>

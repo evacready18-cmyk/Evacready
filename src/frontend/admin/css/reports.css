@@ -313,6 +313,10 @@
 	.main-content { margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
 	.reports-page { position: absolute; top: 0; left: 0; width: 100%; padding: 0; color: #000; background: #ffffff; }
 	.reports-page > * { display: none; }
+	.reports-page > .report-print-heading { display: block; margin-bottom: 16px; visibility: visible !important; }
+	.report-print-heading h1,
+	.report-print-heading h2,
+	.report-print-heading p { color: #000; }
 	.reports-page > .evacuees-table { display: block; }
 	.report-controls, .report-actions-heading, .report-actions { display: none !important; }
 	.evacuees-table { box-shadow: none; border: 1px solid #d1d5db; }
