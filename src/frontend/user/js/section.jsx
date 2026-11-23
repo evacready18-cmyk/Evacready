@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, PhoneCall, Printer } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
-import { PhoneCall } from 'lucide-react'
-import { changeCurrentUserPassword, markCurrentUserNotificationsRead, subscribeToAnnouncements, subscribeToResidentEvacueeHistory, subscribeToUserProfile, updateUserProfileFields } from '../../../services/firebase'
+import { changeCurrentUserPassword, markCurrentUserNotificationsRead, subscribeToAnnouncements, subscribeToFloodProneStatus, subscribeToResidentEvacueeHistory, subscribeToUserProfile, updateUserProfileFields } from '../../../services/firebase'
 import { BARANGAYS } from '../../data/barangays'
 import '../css/section.css'
 
@@ -33,6 +33,7 @@ function historyDateKey(timestamp) {
 function UserSection({ page, currentUid }) {
   const title = sectionTitles[page] || 'My Profile'
   const [profile, setProfile] = useState(null)
+  const [floodProneBarangay, setFloodProneBarangay] = useState('')
   const [form, setForm] = useState({ name: '', phone: '', age: '', vulnerableSector: '', barangay: '' })
   const [isLoading, setIsLoading] = useState(page === 'user-information')
   const [newPassword, setNewPassword] = useState('')
@@ -66,6 +67,14 @@ function UserSection({ page, currentUid }) {
     })
     return unsubscribe
   }, [page, currentUid])
+
+  useEffect(() => {
+    const barangay = profile?.barangay
+    if (!barangay) return undefined
+    return subscribeToFloodProneStatus(barangay, (isFloodProne) => {
+      setFloodProneBarangay(isFloodProne ? barangay : '')
+    })
+  }, [profile?.barangay])
 
   useEffect(() => {
     if (page !== 'user-announcement' || !currentUid) return undefined
@@ -255,6 +264,12 @@ function UserSection({ page, currentUid }) {
             )}
           </section>
           <section className="resident-profile-qr">
+            {profile?.barangay && floodProneBarangay === profile.barangay && (
+              <p className="resident-profile-flood-warning" role="status">
+                <AlertTriangle aria-hidden="true" size={20} />
+                <span><strong>Flood-prone barangay</strong>{profile.barangay} is marked as a flood-prone area. Follow local alerts and evacuation guidance.</span>
+              </p>
+            )}
             <div className="resident-id-card">
               <div className="resident-id-card__header">
                 <div>
@@ -289,6 +304,10 @@ function UserSection({ page, currentUid }) {
               </div>
               <p className="resident-id-card__footer">Emergency resident identification</p>
             </div>
+            <button className="resident-profile-save resident-id-print" type="button" onClick={() => window.print()}>
+              <Printer aria-hidden="true" size={17} />
+              Print resident ID
+            </button>
           </section>
         </div>
       )}

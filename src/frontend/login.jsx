@@ -27,18 +27,31 @@ function LoginHomepage({ onContinue, onCreateAccount, onGoogleAccount }) {
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     if (!email || !password) {
       alert('Please enter both email and password.')
       return
     }
     setIsLoading(true)
-    setEmail('')
-    setPassword('')
-    if (onContinue) onContinue({ email, password })
-    // Simulate loading time - remove this in production when you have real auth
-    setTimeout(() => setIsLoading(false), 1500)
+    try {
+      const signedIn = await onContinue?.({ email: email.trim(), password })
+      if (signedIn) {
+        setEmail('')
+        setPassword('')
+      }
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true)
+    try {
+      await onGoogleAccount?.()
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -131,10 +144,7 @@ function LoginHomepage({ onContinue, onCreateAccount, onGoogleAccount }) {
               'Sign In'
             )}
           </button>
-          <button className="google-submit" type="button" onClick={() => {
-            setIsLoading(true)
-            onGoogleAccount()
-          }} disabled={isLoading}>
+          <button className="google-submit" type="button" onClick={handleGoogleSignIn} disabled={isLoading}>
             {isLoading ? (
               <>
                 <span className="spinner"></span>

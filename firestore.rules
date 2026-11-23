@@ -311,7 +311,8 @@ service cloud.firestore {
     match /floodProneBarangays/{barangayId} {
       allow get: if isAdmin() ||
         (isResident() && resource.data.barangay.lower().trim() == callerProfile().barangay.lower().trim());
-      allow list: if isAdmin();
+      allow list: if isAdmin() ||
+        (isResident() && resource.data.barangay == callerProfile().barangay);
       allow create, update: if isAdmin() && isValidFloodProneBarangay(request.resource.data);
       allow delete: if isAdmin();
     }

@@ -11,7 +11,7 @@ import ReportPage from './frontend/admin/js/report.jsx'
 import SettingsPage from './frontend/admin/js/settings.jsx'
 import UserManagementPage from './frontend/admin/js/usermanagement.js'
 import FloodPronePage from './frontend/admin/js/flood-prone.jsx'
-import { registerWithEmailPassword, signInWithEmailPassword, signOutUser, onAuthStateChanged, signInWithGoogle, getUserProfile, setCurrentStaffStatus, subscribeToUserProfile } from './services/firebase.js'
+import { registerWithEmailPassword, signInWithEmailPassword, signOutUser, onAuthStateChanged, signInWithGoogle, getUserProfile, setCurrentStaffStatus, subscribeToUserProfile, completeGoogleResidentProfile } from './services/firebase.js'
 import StaffSidebar from './frontend/staff/js/sidebar.jsx'
 import StaffSection from './frontend/staff/js/section.jsx'
 import UserSidebar from './frontend/user/js/sidebar.jsx'
@@ -24,6 +24,17 @@ const ADMIN_PAGES = new Set([
   'report', 'settings',
 ])
 
+function isGoogleProfileIncomplete(profile) {
+  return !profile?.name ||
+    !profile?.phone ||
+    !Number.isInteger(profile?.age) ||
+    !profile?.vulnerableSector ||
+    !profile?.barangay ||
+    !profile?.idType ||
+    !profile?.idNumber ||
+    !profile?.idPhotoUrl
+}
+
 function App() {
   const initialView = new URLSearchParams(window.location.search).get('view')
   const [page, setPage] = useState(initialView === 'register' ? 'register' : 'login')
@@ -31,6 +42,7 @@ function App() {
   const [staffBarangay, setStaffBarangay] = useState('')
   const [currentUid, setCurrentUid] = useState('')
   const [isResidentVerified, setIsResidentVerified] = useState(false)
+  const [googleUser, setGoogleUser] = useState(null)
 
   const getAdminPage = (uid) => {
     try {
@@ -71,7 +83,11 @@ function App() {
       if (profile?.role === 'user') {
         const verified = Boolean(profile.verified)
         setIsResidentVerified(verified)
-        if (!verified) setPage('user-information')
+        if (profile.provider === 'google' && isGoogleProfileIncomplete(profile)) {
+          setPage('google-profile-completion')
+        } else if (!verified) {
+          setPage('user-information')
+        }
       }
     })
     return unsubscribe
@@ -82,12 +98,13 @@ function App() {
   // Profile creation remains in the sign-in providers, avoiding a competing write
   // while an email registration is still saving its complete resident profile.
   const resolveRoleAndBarangay = async (uid, email) => {
-    const emailKey = `evacready-role:${email.trim().toLowerCase()}`
+    const emailKey = `evacready-role:${(email || '').trim().toLowerCase()}`
     let role = window.localStorage.getItem(emailKey) || 'user'
     let barangay = window.localStorage.getItem(`${emailKey}-barangay`) || ''
     let verified = false
+    let profile = null
     try {
-      const profile = await getUserProfile(uid)
+      profile = await getUserProfile(uid)
       if (profile) {
         role = profile.role || role
         barangay = profile.barangay || barangay
@@ -96,7 +113,7 @@ function App() {
     } catch (error) {
       console.error('Error loading user profile:', error)
     }
-    return { role: String(role).trim().toLowerCase(), barangay, verified }
+    return { role: String(role).trim().toLowerCase(), barangay, verified, profile }
   }
 
   useEffect(() => {
@@ -105,15 +122,21 @@ function App() {
       if (user) {
         // User is logged in, restore their session
         setCurrentUid(user.uid)
-        resolveRoleAndBarangay(user.uid, user.email).then(({ role, barangay, verified }) => {
+        setGoogleUser(user.providerData.some((provider) => provider.providerId === 'google.com') ? user : null)
+        resolveRoleAndBarangay(user.uid, user.email || '').then(({ role, barangay, verified, profile }) => {
           setIsResidentVerified(verified)
           if (role === 'staff') setStaffBarangay(barangay)
-          setPage(role === 'staff' ? 'staff-evacuees' : role === 'user' ? 'user-information' : getAdminPage(user.uid))
+          setPage(role === 'staff'
+            ? 'staff-evacuees'
+            : role === 'user'
+              ? (profile?.provider === 'google' && isGoogleProfileIncomplete(profile) ? 'google-profile-completion' : 'user-information')
+              : getAdminPage(user.uid))
           setIsInitializing(false)
         })
       } else {
         // User is not logged in
         setCurrentUid('')
+        setGoogleUser(null)
         setIsResidentVerified(false)
         const requestedView = new URLSearchParams(window.location.search).get('view')
         setPage(requestedView === 'register' ? 'register' : 'login')
@@ -132,8 +155,12 @@ function App() {
       setIsResidentVerified(verified)
       if (role === 'staff') setStaffBarangay(barangay)
       setPage(role === 'staff' ? 'staff-evacuees' : role === 'user' ? 'user-information' : getAdminPage(user.uid))
+      return true
     } catch (error) {
-      alert(error.message)
+      alert(['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(error.code)
+        ? 'Invalid email or password. Confirm this account exists in Firebase Authentication. Admin access also requires a Firestore user profile with the admin role.'
+        : error.message)
+      return false
     }
   }
 
@@ -164,12 +191,17 @@ function App() {
     try {
       const user = await signInWithGoogle()
       window.history.replaceState({}, '', '/')
-      const email = user.email.trim().toLowerCase()
+      const email = (user.email || '').trim().toLowerCase()
       setCurrentUid(user.uid)
-      const { role, barangay, verified } = await resolveRoleAndBarangay(user.uid, email)
+      setGoogleUser(user)
+      const { role, barangay, verified, profile } = await resolveRoleAndBarangay(user.uid, email)
       setIsResidentVerified(verified)
       if (role === 'staff') setStaffBarangay(barangay)
-      setPage(role === 'staff' ? 'staff-evacuees' : role === 'user' ? 'user-information' : getAdminPage(user.uid))
+      setPage(role === 'staff'
+        ? 'staff-evacuees'
+        : role === 'user'
+          ? (profile?.provider === 'google' && isGoogleProfileIncomplete(profile) ? 'google-profile-completion' : 'user-information')
+          : getAdminPage(user.uid))
     } catch (error) {
       if (error.code === 'auth/popup-closed-by-user') {
         // User closed the popup, do nothing
@@ -178,6 +210,18 @@ function App() {
       } else {
         alert(error.message)
       }
+    }
+  }
+
+  const handleGoogleProfileComplete = async (profileDetails) => {
+    try {
+      await completeGoogleResidentProfile(profileDetails)
+      setIsResidentVerified(false)
+      setPage('user-information')
+      return true
+    } catch (error) {
+      alert(error.message || 'Unable to save your resident profile.')
+      return false
     }
   }
 
@@ -206,6 +250,9 @@ function App() {
     }
     if (page === 'register') {
       return <RegisterForm onSubmit={handleRegister} onBack={() => setPage('login')} />
+    }
+    if (page === 'google-profile-completion') {
+      return <RegisterForm googleUser={googleUser} onSubmit={handleGoogleProfileComplete} onBack={handleLogout} />
     }
     if (page === 'admin-dashboard' || page === 'home' || page === 'dashboard') return <Home navigate={setPage} onLogout={handleLogout} />
     if (page === 'flood-prone') return <FloodPronePage />
@@ -263,7 +310,7 @@ function App() {
     )
   }
 
-  if (page === 'login' || page === 'register') {
+  if (page === 'login' || page === 'register' || page === 'google-profile-completion') {
     return renderPage()
   }
 

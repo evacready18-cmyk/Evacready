@@ -546,6 +546,29 @@ export async function updateUserProfileFields(uid, updates) {
   await updateDoc(doc(db, "users", uid), updates)
 }
 
+export async function completeGoogleResidentProfile({ name, age, vulnerableSector, barangay, phone, idType, idNumber, idPhotoUrl }) {
+  const user = auth.currentUser
+  if (!user || !user.providerData.some((provider) => provider.providerId === "google.com")) {
+    throw new Error("Sign in with Google before completing your resident profile.")
+  }
+
+  const profileRef = doc(db, "users", user.uid)
+  await Promise.all([
+    updateDoc(profileRef, {
+      name: name.trim(),
+      age,
+      vulnerableSector,
+      barangay: barangay.trim(),
+      phone: phone.trim(),
+      idType: idType.trim(),
+      idNumber: idNumber.trim(),
+      idPhotoUrl,
+      updatedAt: serverTimestamp(),
+    }),
+    updateProfile(user, { displayName: name.trim() }),
+  ])
+}
+
 export async function updateCurrentUserProfile({ name, phone, barangay }) {
   const user = auth.currentUser
   if (!user) throw new Error("You must be signed in to update your profile.")

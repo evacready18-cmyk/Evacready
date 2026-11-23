@@ -3,10 +3,11 @@ import './login.css'
 import { BARANGAYS } from './data/barangays'
 import { uploadToCloudinary } from '../services/cloudinary'
 
-function RegisterForm({ onSubmit, onBack }) {
+function RegisterForm({ onSubmit, onBack, googleUser }) {
+  const isGoogleCompletion = Boolean(googleUser)
   const [role, setRole] = useState('user')
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const [name, setName] = useState(googleUser?.displayName || '')
+  const [email, setEmail] = useState(googleUser?.email || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [phone, setPhone] = useState('')
@@ -25,7 +26,7 @@ function RegisterForm({ onSubmit, onBack }) {
       alert('Please read and check the Privacy Notice and Terms of Use consent box before creating an account.')
       return
     }
-    if (!name || !email || !password || !age || !vulnerableSector || !barangay || !phone || !idType || !idNumber || !idPhoto) {
+    if (!name || !email || (!isGoogleCompletion && !password) || !age || !vulnerableSector || !barangay || !phone || !idType || !idNumber || !idPhoto) {
       alert('Please fill all required fields, including age, vulnerable sector, ID type, ID number, phone number, and ID photo.')
       return
     }
@@ -38,14 +39,26 @@ function RegisterForm({ onSubmit, onBack }) {
       alert('Please enter a valid Philippine mobile number in 09XXXXXXXXX or +639XXXXXXXXX format.')
       return
     }
-    if (password.length < 8 || !/[A-Z]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    if (!isGoogleCompletion && (password.length < 8 || !/[A-Z]/.test(password) || !/[^A-Za-z0-9]/.test(password))) {
       alert('Password must be at least 8 characters and contain an uppercase letter and a special character.')
       return
     }
     setIsLoading(true)
     try {
       const idPhotoUrl = await uploadToCloudinary(idPhoto)
-      const payload = { role, name, email, password, age: ageNumber, vulnerableSector, barangay, phone, idType, idNumber, idPhotoUrl }
+      const payload = {
+        role,
+        name,
+        email,
+        ...(!isGoogleCompletion ? { password } : {}),
+        age: ageNumber,
+        vulnerableSector,
+        barangay,
+        phone,
+        idType,
+        idNumber,
+        idPhotoUrl,
+      }
       if (onSubmit) {
         const wasRegistered = await onSubmit(payload)
         if (!wasRegistered) return
@@ -83,26 +96,33 @@ function RegisterForm({ onSubmit, onBack }) {
     <div className="login-page">
       <div className="login-card register-card">
         <p className="homepage-eyebrow">EvacReady</p>
-        <h1>Create account</h1>
-        <p className="register-intro">Set up access for your role in the emergency response team.</p>
+        <h1>{isGoogleCompletion ? 'Complete your account' : 'Create account'}</h1>
+        <p className="register-intro">
+          {isGoogleCompletion
+            ? 'Your Google account is connected. Fill in the remaining details to finish setting up your resident account.'
+            : 'Set up access for your role in the emergency response team.'}
+        </p>
       <form className="register-form" onSubmit={handleSubmit}>
         <div className="login-field">
           <label htmlFor="email">Email</label>
-          <input id="email" name="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
+          <input id="email" name="email" type="email" value={email} onChange={e => setEmail(e.target.value)} readOnly={isGoogleCompletion} required />
         </div>
 
-        <div className="login-field">
-          <label htmlFor="role">Account type</label>
-          <select id="role" name="role" value={role} onChange={e => setRole(e.target.value)} required>
-            <option value="user">Resident</option>
-          </select>
-        </div>
+        {!isGoogleCompletion && (
+          <div className="login-field">
+            <label htmlFor="role">Account type</label>
+            <select id="role" name="role" value={role} onChange={e => setRole(e.target.value)} required>
+              <option value="user">Resident</option>
+            </select>
+          </div>
+        )}
 
         <div className="login-field">
           <label htmlFor="name">Full name</label>
-          <input id="name" name="name" value={name} onChange={e => setName(e.target.value)} />
+          <input id="name" name="name" value={name} onChange={e => setName(e.target.value)} required />
         </div>
 
+        {!isGoogleCompletion && (
         <div className="login-field">
           <label htmlFor="password">Password</label>
           <div className="password-input-wrap">
@@ -137,6 +157,7 @@ function RegisterForm({ onSubmit, onBack }) {
             </button>
           </div>
         </div>
+        )}
 
         <div className="login-field">
           <label htmlFor="phone">Phone number</label>
@@ -202,7 +223,9 @@ function RegisterForm({ onSubmit, onBack }) {
         </div>
 
         <button className="login-submit" type="submit" disabled={isLoading}>
-          {isLoading ? 'Creating account...' : 'Create account'}
+          {isLoading
+            ? (isGoogleCompletion ? 'Saving details...' : 'Creating account...')
+            : (isGoogleCompletion ? 'Complete account' : 'Create account')}
         </button>
         <label className="legal-consent">
           <input
@@ -220,7 +243,7 @@ function RegisterForm({ onSubmit, onBack }) {
           </span>
         </label>
         <button className="homepage-link secondary register-back" type="button" onClick={onBack}>
-          Back to sign in
+          {isGoogleCompletion ? 'Sign out' : 'Back to sign in'}
         </button>
       </form>
       </div>

@@ -127,6 +127,30 @@
   background: #f0fdf4;
 }
 
+.resident-profile-flood-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  color: #991b1b;
+  background: #fef2f2;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.resident-profile-flood-warning span {
+  display: grid;
+  gap: 2px;
+}
+
+.resident-profile-qr .resident-profile-flood-warning {
+  margin-bottom: 16px;
+  text-align: left;
+}
+
 .resident-profile-save {
   justify-self: start;
   min-height: 42px;
@@ -138,6 +162,15 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+
+.resident-id-print {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
 }
 
 .resident-profile-save:disabled {
@@ -714,5 +747,13 @@
     overflow: visible;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  .resident-id-print {
+    display: none !important;
+  }
+
+  .resident-profile-flood-warning {
+    display: none !important;
   }
 }
